@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>言葉の選択ゲーム〜ふわふわ言葉とちくちく言葉〜</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .drop-zone-glow-happy {
+            box-shadow: 0 0 25px rgba(244, 63, 94, 0.6);
+            border-color: #f43f5e !important;
+            transform: scale(1.03);
+        }
+
+        .drop-zone-glow-hurt {
+            box-shadow: 0 0 25px rgba(14, 165, 233, 0.6);
+            border-color: #0ea5e9 !important;
+            transform: scale(1.03);
+        }
+
+        .card-shadow {
+            box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800 flex flex-col justify-between relative overflow-x-hidden">
+
+    <!-- Header Navbar -->
+    <header class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-sm z-10">
+        <div class="flex items-center gap-2">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-400 flex items-center justify-center text-white font-black text-lg shadow-sm">
+                言
+            </div>
+            <div>
+                <h1 class="font-black text-base sm:text-lg leading-tight text-slate-800">言葉の選択ゲーム</h1>
+                <p class="text-[10px] sm:text-xs text-slate-500">ふわふわ言葉 ＆ ちくちく言葉</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button id="sound-toggle" title="音量の切替" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
+                <i id="sound-icon" class="fa-solid fa-volume-high text-base"></i>
+            </button>
+            <button id="btn-custom" title="単語リスト編集" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
+                <i class="fa-solid fa-sliders text-base"></i>
+            </button>
+            <button id="btn-github" title="GitHub公開ガイド" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-900 text-white flex items-center justify-center transition shadow-sm">
+                <i class="fa-brands fa-github text-lg"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Interactive Container -->
+    <main class="flex-1 max-w-4xl w-full mx-auto p-4 flex flex-col justify-center items-center relative">
+
+        <!-- Confetti Canvas -->
+        <canvas id="confetti-canvas" class="pointer-events-none fixed inset-0 z-50"></canvas>
+
+        <!-- START SCREEN -->
+        <div id="start-screen" class="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 card-shadow text-center flex flex-col gap-6 my-auto">
+            <div class="space-y-2">
+                <span class="inline-block px-3 py-1 bg-pink-100 text-pink-600 rounded-full text-xs font-bold">コミュニケーション学習</span>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-800">気持ちの伝わる<br><span class="text-pink-500">言葉を選ぼう！</span></h2>
+                <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                    流れてくる言葉を「ふわふわ言葉（うれしい）」と「ちくちく言葉（嫌な気持ち）」に分類しましょう！
+                </p>
+            </div>
+
+            <!-- Mode Selector Switch -->
+            <div class="bg-slate-100 p-1.5 rounded-2xl flex items-center text-slate-600">
+                <button id="mode-standard" class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition bg-white text-pink-600 shadow-sm">
+                    <i class="fa-solid fa-list-check mr-1"></i>じっくり（40問）
+                </button>
+                <button id="mode-time" class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition text-slate-500 hover:text-slate-800">
+                    <i class="fa-solid fa-stopwatch mr-1"></i>タイムアタック（60秒）
+                </button>
+            </div>
+
+            <button id="btn-start" class="w-full py-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-black text-lg shadow-lg shadow-pink-500/30 transition transform active:scale-95 flex items-center justify-center gap-2">
+                <i class="fa-solid fa-play"></i> ゲームをはじめる
+            </button>
+        </div>
+
+        <!-- GAME SCREEN -->
+        <div id="game-screen" class="w-full max-w-2xl flex-col gap-4 hidden my-auto">
+            <!-- HUD (Score, Combo, Progress/Time) -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">スコア</div>
+                        <div id="score-text" class="text-xl sm:text-2xl font-black text-slate-800">0</div>
+                    </div>
+                    <div class="border-l border-slate-200 pl-4">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">コンボ</div>
+                        <div id="combo-text" class="text-xl sm:text-2xl font-black text-pink-500">0</div>
+                    </div>
+                </div>
+
+                <div class="w-36 sm:w-48 text-right">
+                    <div id="hud-mode-title" class="text-[10px] font-bold text-slate-400 mb-1">進捗</div>
+                    <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200">
+                        <div id="progress-bar" class="bg-gradient-to-r from-pink-500 to-rose-500 h-full w-0 transition-all duration-300"></div>
+                    </div>
+                    <div id="progress-text" class="text-xs font-bold text-slate-500 mt-1">0 / 40</div>
+                </div>
+            </div>
+
+            <!-- Card Play Field with Drop Targets -->
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-center min-h-[320px]">
+                
+                <!-- Left Target: ちくちく言葉 -->
+                <div id="target-hurt" class="sm:col-span-1 bg-sky-50/80 border-2 border-dashed border-sky-300 rounded-2xl p-3 flex flex-col items-center justify-center text-center gap-1 cursor-pointer transition h-24 sm:h-64 hover:bg-sky-100">
+                    <div class="w-10 h-10 rounded-full bg-sky-500 text-white flex items-center justify-center text-lg font-bold shadow-sm">
+                        💔
+                    </div>
+                    <span class="font-black text-sky-700 text-xs sm:text-sm">ちくちく言葉</span>
+                    <span class="text-[10px] text-sky-500 hidden sm:inline">言われて嫌な言葉</span>
+                </div>
+
+                <!-- Center Swipe Card Container -->
+                <div class="sm:col-span-3 flex justify-center items-center py-2 relative">
+                    <div id="word-card" class="w-full max-w-sm bg-white border-2 border-slate-200 rounded-3xl p-6 sm:p-8 card-shadow cursor-grab active:cursor-grabbing text-center flex flex-col items-center justify-between min-h-[220px] sm:min-h-[250px] relative transition-transform duration-100">
+                        <span id="card-index-badge" class="absolute top-4 left-4 bg-slate-100 text-slate-500 px-3 py-1 rounded-full text-xs font-bold">#1</span>
+                        
+                        <div class="my-auto py-4">
+                            <p id="card-word-text" class="text-2xl sm:text-3xl font-black text-slate-800 leading-snug">
+                                ありがとう！
+                            </p>
+                        </div>
+
+                        <div class="text-[11px] text-slate-400 font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-arrows-left-right"></i> スワイプ または ボタンで選択
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Target: ふわふわ言葉 -->
+                <div id="target-happy" class="sm:col-span-1 bg-pink-50/80 border-2 border-dashed border-pink-300 rounded-2xl p-3 flex flex-col items-center justify-center text-center gap-1 cursor-pointer transition h-24 sm:h-64 hover:bg-pink-100">
+                    <div class="w-10 h-10 rounded-full bg-pink-500 text-white flex items-center justify-center text-lg font-bold shadow-sm">
+                        ❤️
+                    </div>
+                    <span class="font-black text-pink-700 text-xs sm:text-sm">ふわふわ言葉</span>
+                    <span class="text-[10px] text-pink-500 hidden sm:inline">うれしい言葉</span>
+                </div>
+            </div>
+
+            <!-- Quick Action Buttons for Touch & Desktop -->
+            <div class="flex items-center gap-3">
+                <button id="btn-quick-hurt" class="flex-1 py-3.5 px-4 bg-sky-500 hover:bg-sky-600 text-white font-black text-sm sm:text-base rounded-2xl shadow-lg shadow-sky-500/20 transition transform active:scale-95 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-arrow-left"></i> ちくちく言葉 💔
+                </button>
+                <button id="btn-quick-happy" class="flex-1 py-3.5 px-4 bg-pink-500 hover:bg-pink-600 text-white font-black text-sm sm:text-base rounded-2xl shadow-lg shadow-pink-500/20 transition transform active:scale-95 flex items-center justify-center gap-2">
+                    ❤️ ふわふわ言葉 <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- RESULT SCREEN -->
+        <div id="result-screen" class="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 card-shadow text-center flex flex-col gap-6 hidden my-auto">
+            <div class="space-y-1">
+                <div class="w-16 h-16 rounded-3xl bg-pink-100 text-pink-500 flex items-center justify-center text-3xl mx-auto mb-2">
+                    🎉
+                </div>
+                <h2 class="text-2xl font-black text-slate-800">お疲れさまでした！</h2>
+                <p class="text-xs text-slate-500">言葉の分類結果です</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                <div>
+                    <div class="text-[10px] font-bold text-slate-400">最終スコア</div>
+                    <div id="final-score" class="text-xl font-black text-slate-800">0</div>
+                </div>
+                <div class="border-x border-slate-200">
+                    <div class="text-[10px] font-bold text-slate-400">正解率</div>
+                    <div id="final-accuracy" class="text-xl font-black text-pink-500">0%</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold text-slate-400">最大コンボ</div>
+                    <div id="final-combo" class="text-xl font-black text-slate-800">0</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <button id="btn-show-review" class="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-magnifying-glass"></i> 言葉とアドバイスを振り返る
+                </button>
+                <button id="btn-restart" class="w-full py-3.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-black text-base rounded-xl shadow-md transition transform active:scale-95 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate-right"></i> もう一度あそぶ
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal: Review Words -->
+    <div id="modal-review" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-black text-base sm:text-lg text-slate-800"><i class="fa-solid fa-book-open text-pink-500 mr-2"></i>今回のふりかえり</h3>
+                <button id="close-review" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="review-list-container" class="p-4 overflow-y-auto space-y-3 flex-1">
+                <!-- Dynamic Review Cards Rendered Here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Custom Word Manager -->
+    <div id="modal-custom" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-black text-base sm:text-lg text-slate-800"><i class="fa-solid fa-sliders text-pink-500 mr-2"></i>言葉の登録・編集</h3>
+                <button id="close-custom" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="p-4 bg-slate-50 border-b border-slate-100 space-y-3">
+                <div class="flex gap-2">
+                    <input id="input-new-word" type="text" placeholder="新しい言葉を入力..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-pink-500">
+                    <select id="select-new-type" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-bold bg-white focus:outline-none">
+                        <option value="happy">❤️ ふわふわ</option>
+                        <option value="hurt">💔 ちくちく</option>
+                    </select>
+                </div>
+                <button id="btn-add-word" class="w-full py-2 bg-pink-500 hover:bg-pink-600 text-white font-bold text-xs rounded-xl transition">
+                    + 言葉を追加する
+                </button>
+            </div>
+
+            <div class="p-4 overflow-y-auto flex-1 space-y-2">
+                <div class="flex justify-between items-center text-xs font-bold text-slate-400 mb-2">
+                    <span>登録中の言葉 (<span id="custom-count">0</span>件)</span>
+                    <button id="btn-reset-words" class="text-rose-500 hover:underline">初期状態に戻す</button>
+                </div>
+                <div id="custom-list-box" class="space-y-2">
+                    <!-- Dynamic custom word list -->
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-white">
+                <button id="btn-save-custom" class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm rounded-xl transition">
+                    完了する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: GitHub Guide -->
+    <div id="modal-github" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-black text-base sm:text-lg text-slate-800"><i class="fa-brands fa-github text-slate-800 mr-2"></i>GitHub Pages での公開手順</h3>
+                <button id="close-github" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                    <span class="font-bold text-slate-800">手順 1: リポジトリ作成</span>
+                    <p class="text-slate-500 mt-1">GitHubで新しいリポジトリを作成します（例: <code class="bg-slate-200 px-1 py-0.5 rounded text-slate-800">kotoba-game</code>）。</p>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                    <span class="font-bold text-slate-800">手順 2: ファイルの保存</span>
+                    <p class="text-slate-500 mt-1">このコード全体を <code class="bg-slate-200 px-1 py-0.5 rounded text-slate-800">index.html</code> という名前で保存し、リポジトリにコミット/プッシュします。</p>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                    <span class="font-bold text-slate-800">手順 3: GitHub Pagesの有効化</span>
+                    <p class="text-slate-500 mt-1">リポジトリの <b>Settings &gt; Pages</b> を開き、Source を <b>main branch</b> に設定して Save を押します。</p>
+                </div>
+
+                <div class="p-3 bg-pink-50 rounded-2xl text-pink-700 font-bold text-center">
+                    ✨ 数分後、発行されたURLでWebゲームとして遊べます！
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // Built-in Word List (学校・家庭・遊び場など多彩な場面の言葉を40種類)
+        const DEFAULT_WORDS = [
+            // Happy Words (うれしい言葉・ふわふわ言葉)
+            { id: 1, word: "ありがとう！", type: "happy", reframing: "感謝の気持ちは相手の心を一番温かくします。" },
+            { id: 2, word: "一緒にあそぼう！", type: "happy", reframing: "仲間に入れてもらえるとワクワクしますね。" },
+            { id: 3, word: "すごいね！さすが！", type: "happy", reframing: "認めてもらえると自信につながります。" },
+            { id: 4, word: "大丈夫、手伝うよ", type: "happy", reframing: "困っている時の安心感を与える言葉です。" },
+            { id: 5, word: "いてくれて嬉しいな", type: "happy", reframing: "存在そのものを喜んでもらえる最高の一言です。" },
+            { id: 6, word: "失敗しても平気だよ！", type: "happy", reframing: "挑戦する勇気をくれる優しい言葉です。" },
+            { id: 7, word: "話せて楽しかった！", type: "happy", reframing: "また会いたくなる心地よい言葉です。" },
+            { id: 8, word: "がんばったね！", type: "happy", reframing: "努力の過程を見ていてくれた時の喜びです。" },
+            { id: 9, word: "いいアイディアだね！", type: "happy", reframing: "自分の考えを認めてもらえるとやる気が湧きます。" },
+            { id: 10, word: "順番こで使おうね", type: "happy", reframing: "譲り合いの気持ちでみんなが笑顔になります。" },
+            { id: 11, word: "教えてくれてありがとう", type: "happy", reframing: "親切に対して素直に感謝を伝える言葉です。" },
+            { id: 12, word: "先にどうぞ！", type: "happy", reframing: "相手を思いやる優しい気遣いです。" },
+            { id: 13, word: "一緒にやると楽しいね！", type: "happy", reframing: "共感することで絆が深まります。" },
+            { id: 14, word: "応援してるよ！", type: "happy", reframing: "背中を押してくれる励ましの言葉です。" },
+            { id: 15, word: "上手になったね！", type: "happy", reframing: "成長に気づいてもらえるととても嬉しいです。" },
+            { id: 16, word: "気にしないで、次頑張ろう！", type: "happy", reframing: "ミスを温かくフォローする思いやりの一言です。" },
+            { id: 17, word: "おめでとう！", type: "happy", reframing: "一緒になって喜びを分かち合う素晴らしい言葉です。" },
+            { id: 18, word: "ごめんね、気をつけるね", type: "happy", reframing: "素直な謝罪と反省は相手への誠実さを示します。" },
+            { id: 19, word: "仲間に入って！", type: "happy", reframing: "輪に迎え入れられることで安心感を与えます。" },
+            { id: 20, word: "いつでも頼ってね！", type: "happy", reframing: "頼れる存在がいると思える安心の言葉です。" },
+
+            // Hurtful Words (言われて嫌な言葉・ちくちく言葉)
+            { id: 21, word: "下手くそ！", type: "hurt", reframing: "「もう少し練習してみよう！」と言い換えると前向きになります。" },
+            { id: 22, word: "あっち行って！邪魔！", type: "hurt", reframing: "「今は1人で集中したいな」と理由を伝えてみましょう。" },
+            { id: 23, word: "どうせ無理だよ", type: "hurt", reframing: "「やってみないとわからないよ！」と応援の言葉に変えてみましょう。" },
+            { id: 24, word: "のろま！遅い！", type: "hurt", reframing: "「マイペースで丁寧だね」と肯定的な面を見つけましょう。" },
+            { id: 25, word: "勝手にすれば？", type: "hurt", reframing: "「自分の意見も教えてね」と関心を持ちましょう。" },
+            { id: 26, word: "うるさい！だまって！", type: "hurt", reframing: "「少し静かに話そうか」と優しく提案しましょう。" },
+            { id: 27, word: "そんなこともできないの？", type: "hurt", reframing: "「ここはこうやると上手くいくよ」とコツを教えましょう。" },
+            { id: 28, word: "仲間はずれにしようぜ", type: "hurt", reframing: "「みんなで一緒にやろう！」と声をかけると心が明るくなります。" },
+            { id: 29, word: "お前のせいだ！", type: "hurt", reframing: "「次からどうするか一緒に考えよう」と未来に向けた言葉にしましょう。" },
+            { id: 30, word: "変なの！", type: "hurt", reframing: "「個性的で面白いね！」と違いを尊重する言葉に変えましょう。" },
+            { id: 31, word: "貸してあげない！", type: "hurt", reframing: "「使い終わったら貸すね！」と見通しを伝えると親切です。" },
+            { id: 32, word: "お前なんか嫌い！", type: "hurt", reframing: "「〇〇なところが悲しかったな」と感情の理由を伝えましょう。" },
+            { id: 33, word: "話しかけないで！", type: "hurt", reframing: "「あとで話そうね」と伝えるだけで気持ちが伝わります。" },
+            { id: 34, word: "へただなあ、もうやめなよ", type: "hurt", reframing: "「あきらめずにやってみよう！」と励ましてみましょう。" },
+            { id: 35, word: "興味ないし", type: "hurt", reframing: "「へえ、そういう考えもあるんだね」と一度受け止めてみましょう。" },
+            { id: 36, word: "何回言えばわかるの？", type: "hurt", reframing: "「もう一回ゆっくり説明するね」と優しく言い直しましょう。" },
+            { id: 37, word: "自分でやれば？", type: "hurt", reframing: "「どこまでできそう？手伝うね」と歩み寄りましょう。" },
+            { id: 38, word: "ズルい！", type: "hurt", reframing: "「ルールを確認しようね」と冷静に確認し合いましょう。" },
+            { id: 39, word: "わざとやったでしょ！", type: "hurt", reframing: "「大丈夫？わざとじゃないよね」と状況を聞いてあげましょう。" },
+            { id: 40, word: "言っても無駄だよ", type: "hurt", reframing: "「話し合えばきっと分かり合えるよ」と前向きに対話しましょう。" }
+        ];
+
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+            }
+
+            playCorrect() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.08);
+                osc.frequency.setValueAtTime(783.99, now + 0.16);
+
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+
+            playWrong() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.setValueAtTime(196, now + 0.1);
+
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+
+            playFinish() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + (idx * 0.1);
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                });
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        document.addEventListener('DOMContentLoaded', () => {
+            let wordBank = [...DEFAULT_WORDS];
+            let activeWords = [];
+            let currentIndex = 0;
+            let score = 0;
+            let combo = 0;
+            let maxCombo = 0;
+            let gameMode = 'standard';
+            let timerInterval = null;
+            let timeLeft = 60;
+            let userHistory = [];
+
+            // Load stored custom words if present
+            const savedCustom = localStorage.getItem('custom_words_data');
+            if (savedCustom) {
+                try {
+                    wordBank = JSON.parse(savedCustom);
+                } catch (e) {
+                    console.error("Failed to parse custom words.");
+                }
+            }
+
+            // Bind Elements safely after DOM is fully loaded
+            const startScreen = document.getElementById('start-screen');
+            const gameScreen = document.getElementById('game-screen');
+            const resultScreen = document.getElementById('result-screen');
+            
+            const cardContainer = document.getElementById('word-card');
+            const wordTextEl = document.getElementById('card-word-text');
+            const cardBadgeEl = document.getElementById('card-index-badge');
+            
+            const scoreTextEl = document.getElementById('score-text');
+            const comboTextEl = document.getElementById('combo-text');
+            const progressBarEl = document.getElementById('progress-bar');
+            const progressTextEl = document.getElementById('progress-text');
+            const hudModeTitle = document.getElementById('hud-mode-title');
+
+            const targetHappy = document.getElementById('target-happy');
+            const targetHurt = document.getElementById('target-hurt');
+
+            // Mode Selector
+            document.getElementById('mode-standard').addEventListener('click', (e) => {
+                gameMode = 'standard';
+                e.currentTarget.className = "flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition bg-white text-pink-600 shadow-sm";
+                document.getElementById('mode-time').className = "flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition text-slate-500 hover:text-slate-800";
+            });
+
+            document.getElementById('mode-time').addEventListener('click', (e) => {
+                gameMode = 'time';
+                e.currentTarget.className = "flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition bg-white text-pink-600 shadow-sm";
+                document.getElementById('mode-standard').className = "flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition text-slate-500 hover:text-slate-800";
+            });
+
+            // Sound Toggle
+            document.getElementById('sound-toggle').addEventListener('click', () => {
+                sfx.enabled = !sfx.enabled;
+                const icon = document.getElementById('sound-icon');
+                if (sfx.enabled) {
+                    icon.className = "fa-solid fa-volume-high text-base";
+                } else {
+                    icon.className = "fa-solid fa-volume-xmark text-base text-slate-400";
+                }
+            });
+
+            // Start & Restart Game
+            document.getElementById('btn-start').addEventListener('click', startGame);
+            document.getElementById('btn-restart').addEventListener('click', startGame);
+
+            function startGame() {
+                activeWords = [...wordBank].sort(() => Math.random() - 0.5);
+                
+                currentIndex = 0;
+                score = 0;
+                combo = 0;
+                maxCombo = 0;
+                userHistory = [];
+                
+                updateHUD();
+
+                startScreen.classList.add('hidden');
+                resultScreen.classList.add('hidden');
+                gameScreen.classList.remove('hidden');
+                gameScreen.classList.add('flex');
+
+                if (gameMode === 'time') {
+                    timeLeft = 60;
+                    hudModeTitle.innerText = "残り時間";
+                    progressTextEl.innerText = `${timeLeft}秒`;
+                    progressBarEl.style.width = "100%";
+                    
+                    clearInterval(timerInterval);
+                    timerInterval = setInterval(() => {
+                        timeLeft--;
+                        progressTextEl.innerText = `${timeLeft}秒`;
+                        progressBarEl.style.width = `${(timeLeft / 60) * 100}%`;
+                        if (timeLeft <= 0) {
+                            clearInterval(timerInterval);
+                            endGame();
+                        }
+                    }, 1000);
+                } else {
+                    hudModeTitle.innerText = "進捗";
+                    updateProgressBar();
+                }
+
+                renderCurrentCard();
+            }
+
+            function updateProgressBar() {
+                if (gameMode === 'standard') {
+                    const total = activeWords.length;
+                    progressTextEl.innerText = `${currentIndex + 1} / ${total}`;
+                    progressBarEl.style.width = `${((currentIndex) / total) * 100}%`;
+                }
+            }
+
+            function updateHUD() {
+                scoreTextEl.innerText = score;
+                comboTextEl.innerText = combo;
+            }
+
+            function renderCurrentCard() {
+                if (currentIndex >= activeWords.length) {
+                    if (gameMode === 'standard') {
+                        endGame();
+                        return;
+                    } else {
+                        activeWords = [...wordBank].sort(() => Math.random() - 0.5);
+                        currentIndex = 0;
+                    }
+                }
+
+                const current = activeWords[currentIndex];
+                wordTextEl.innerText = current.word;
+                cardBadgeEl.innerText = `#${currentIndex + 1}`;
+
+                cardContainer.style.transform = 'translate(0px, 0px) rotate(0deg)';
+                cardContainer.style.transition = 'transform 0.2s ease-out';
+                
+                if (gameMode === 'standard') {
+                    updateProgressBar();
+                }
+            }
+
+            function handleChoice(chosenType) {
+                if (currentIndex >= activeWords.length) return;
+
+                const current = activeWords[currentIndex];
+                const isCorrect = (chosenType === current.type);
+
+                userHistory.push({
+                    word: current.word,
+                    correct: isCorrect,
+                    correctType: current.type,
+                    chosenType: chosenType,
+                    reframing: current.reframing
+                });
+
+                const direction = chosenType === 'happy' ? 1 : -1;
+                cardContainer.style.transition = 'transform 0.25s ease-in, opacity 0.25s ease-in';
+                cardContainer.style.transform = `translate(${direction * 350}px, -40px) rotate(${direction * 20}deg)`;
+                cardContainer.style.opacity = '0';
+
+                if (isCorrect) {
+                    sfx.playCorrect();
+                    combo++;
+                    if (combo > maxCombo) maxCombo = combo;
+                    score += 100 + (combo * 10);
+                } else {
+                    sfx.playWrong();
+                    combo = 0;
+                }
+
+                updateHUD();
+
+                setTimeout(() => {
+                    cardContainer.style.opacity = '1';
+                    currentIndex++;
+                    renderCurrentCard();
+                }, 220);
+            }
+
+            document.getElementById('btn-quick-happy').addEventListener('click', () => handleChoice('happy'));
+            document.getElementById('btn-quick-hurt').addEventListener('click', () => handleChoice('hurt'));
+            targetHappy.addEventListener('click', () => handleChoice('happy'));
+            targetHurt.addEventListener('click', () => handleChoice('hurt'));
+
+            // Keyboard Control
+            window.addEventListener('keydown', (e) => {
+                if (gameScreen.classList.contains('hidden')) return;
+                if (e.key === 'ArrowRight') handleChoice('happy');
+                if (e.key === 'ArrowLeft') handleChoice('hurt');
+            });
+
+            let startX = 0, startY = 0;
+            let currentX = 0, currentY = 0;
+            let isDragging = false;
+
+            function onTouchStart(e) {
+                isDragging = true;
+                const touch = e.touches ? e.touches[0] : e;
+                startX = touch.clientX;
+                startY = touch.clientY;
+                cardContainer.style.transition = 'none';
+            }
+
+            function onTouchMove(e) {
+                if (!isDragging) return;
+                const touch = e.touches ? e.touches[0] : e;
+                currentX = touch.clientX - startX;
+                currentY = touch.clientY - startY;
+                
+                const rotate = currentX * 0.08;
+                cardContainer.style.transform = `translate(${currentX}px, ${currentY}px) rotate(${rotate}deg)`;
+
+                if (currentX > 70) {
+                    targetHappy.classList.add('drop-zone-glow-happy');
+                    targetHurt.classList.remove('drop-zone-glow-hurt');
+                } else if (currentX < -70) {
+                    targetHurt.classList.add('drop-zone-glow-hurt');
+                    targetHappy.classList.remove('drop-zone-glow-happy');
+                } else {
+                    targetHappy.classList.remove('drop-zone-glow-happy');
+                    targetHurt.classList.remove('drop-zone-glow-hurt');
+                }
+            }
+
+            function onTouchEnd() {
+                if (!isDragging) return;
+                isDragging = false;
+                
+                targetHappy.classList.remove('drop-zone-glow-happy');
+                targetHurt.classList.remove('drop-zone-glow-hurt');
+
+                if (currentX > 90) {
+                    handleChoice('happy');
+                } else if (currentX < -90) {
+                    handleChoice('hurt');
+                } else {
+                    cardContainer.style.transition = 'transform 0.2s ease-out';
+                    cardContainer.style.transform = 'translate(0px, 0px) rotate(0deg)';
+                }
+                currentX = 0;
+                currentY = 0;
+            }
+
+            cardContainer.addEventListener('mousedown', onTouchStart);
+            window.addEventListener('mousemove', onTouchMove);
+            window.addEventListener('mouseup', onTouchEnd);
+
+            cardContainer.addEventListener('touchstart', onTouchStart, { passive: true });
+            window.addEventListener('touchmove', onTouchMove, { passive: true });
+            window.addEventListener('touchend', onTouchEnd);
+
+            function endGame() {
+                if (timerInterval) clearInterval(timerInterval);
+
+                gameScreen.classList.remove('flex');
+                gameScreen.classList.add('hidden');
+                resultScreen.classList.remove('hidden');
+
+                const totalAnswered = userHistory.length;
+                const correctTotal = userHistory.filter(h => h.correct).length;
+                const accuracy = totalAnswered > 0 ? Math.round((correctTotal / totalAnswered) * 100) : 0;
+
+                document.getElementById('final-score').innerText = score;
+                document.getElementById('final-accuracy').innerText = `${accuracy}%`;
+                document.getElementById('final-combo').innerText = maxCombo;
+
+                sfx.playFinish();
+                triggerConfetti();
+            }
+
+            function triggerConfetti() {
+                const canvas = document.getElementById('confetti-canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+
+                const particles = [];
+                const colors = ['#FF69B4', '#FF1493', '#4A90E2', '#FFD700', '#32CD32'];
+
+                for (let i = 0; i < 70; i++) {
+                    particles.push({
+                        x: Math.random() * canvas.width,
+                        y: Math.random() * canvas.height - canvas.height,
+                        size: Math.random() * 8 + 4,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        vy: Math.random() * 3 + 2,
+                        vx: Math.random() * 2 - 1,
+                        rot: Math.random() * 360
+                    });
+                }
+
+                let frame = 0;
+                function render() {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    particles.forEach(p => {
+                        p.y += p.vy;
+                        p.x += p.vx;
+                        p.rot += 2;
+                        ctx.save();
+                        ctx.translate(p.x, p.y);
+                        ctx.rotate((p.rot * Math.PI) / 180);
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+                        ctx.restore();
+                    });
+
+                    frame++;
+                    if (frame < 160) {
+                        requestAnimationFrame(render);
+                    } else {
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    }
+                }
+                render();
+            }
+
+            // Review Modal
+            const modalReview = document.getElementById('modal-review');
+            document.getElementById('btn-show-review').addEventListener('click', () => {
+                const container = document.getElementById('review-list-container');
+                container.innerHTML = '';
+
+                if (userHistory.length === 0) {
+                    container.innerHTML = '<p class="text-slate-400 text-center py-4">まだ履歴がありません。</p>';
+                } else {
+                    userHistory.forEach(item => {
+                        const card = document.createElement('div');
+                        card.className = `p-4 rounded-2xl border ${item.correct ? 'border-green-200 bg-green-50/50' : 'border-rose-200 bg-rose-50/50'} flex flex-col gap-1`;
+                        
+                        const badgeType = item.correctType === 'happy' ? '❤️ ふわふわ言葉' : '💔 ちくちく言葉';
+                        const badgeClass = item.correctType === 'happy' ? 'bg-pink-100 text-pink-700' : 'bg-sky-100 text-sky-700';
+
+                        card.innerHTML = `
+                            <div class="flex items-center justify-between">
+                                <span class="font-black text-slate-800 text-base">${item.word}</span>
+                                <span class="text-xs font-bold px-2.5 py-1 rounded-full ${badgeClass}">${badgeType}</span>
+                            </div>
+                            <p class="text-xs text-slate-600 mt-1"><i class="fa-solid fa-circle-info text-slate-400 mr-1"></i> ${item.reframing}</p>
+                        `;
+                        container.appendChild(card);
+                    });
+                }
+
+                modalReview.classList.remove('hidden');
+            });
+
+            document.getElementById('close-review').addEventListener('click', () => {
+                modalReview.classList.add('hidden');
+            });
+
+            // Custom Word Manager
+            const modalCustom = document.getElementById('modal-custom');
+            document.getElementById('btn-custom').addEventListener('click', () => {
+                renderCustomList();
+                modalCustom.classList.remove('hidden');
+            });
+
+            document.getElementById('close-custom').addEventListener('click', () => {
+                modalCustom.classList.add('hidden');
+            });
+
+            document.getElementById('btn-save-custom').addEventListener('click', () => {
+                localStorage.setItem('custom_words_data', JSON.stringify(wordBank));
+                modalCustom.classList.add('hidden');
+            });
+
+            document.getElementById('btn-add-word').addEventListener('click', () => {
+                const input = document.getElementById('input-new-word');
+                const typeSelect = document.getElementById('select-new-type');
+                const word = input.value.trim();
+
+                if (!word) return;
+
+                wordBank.unshift({
+                    id: Date.now(),
+                    word: word,
+                    type: typeSelect.value,
+                    reframing: typeSelect.value === 'happy' ? '素敵な表現ですね！' : 'ふわふわ言葉に変えてみましょう！'
+                });
+
+                input.value = '';
+                renderCustomList();
+            });
+
+            document.getElementById('btn-reset-words').addEventListener('click', () => {
+                wordBank = [...DEFAULT_WORDS];
+                localStorage.removeItem('custom_words_data');
+                renderCustomList();
+            });
+
+            function renderCustomList() {
+                const box = document.getElementById('custom-list-box');
+                document.getElementById('custom-count').innerText = wordBank.length;
+                box.innerHTML = '';
+
+                wordBank.forEach((item, index) => {
+                    const row = document.createElement('div');
+                    row.className = "flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-100 text-xs shadow-sm";
+                    
+                    const typeIcon = item.type === 'happy' ? '<span class="text-pink-500 font-bold">❤️</span>' : '<span class="text-sky-500 font-bold">💔</span>';
+                    
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2 truncate">
+                            ${typeIcon}
+                            <span class="font-bold text-slate-700 truncate">${item.word}</span>
+                        </div>
+                        <button class="text-slate-300 hover:text-rose-500 px-2 py-1 transition" onclick="deleteCustomWord(${index})">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    `;
+                    box.appendChild(row);
+                });
+            }
+
+            window.deleteCustomWord = function(index) {
+                wordBank.splice(index, 1);
+                renderCustomList();
+            };
+
+            // GitHub Modal
+            const modalGithub = document.getElementById('modal-github');
+            document.getElementById('btn-github').addEventListener('click', () => {
+                modalGithub.classList.remove('hidden');
+            });
+
+            document.getElementById('close-github').addEventListener('click', () => {
+                modalGithub.classList.add('hidden');
+            });
+        });
+    </script>
+</body>
+</html>
